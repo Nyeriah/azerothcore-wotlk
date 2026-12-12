@@ -21,7 +21,8 @@ import (
 // Army of the Dead Ghouls (24207) list Claw (47468) and Leap (47482) in creature_template_spell; their AI used to
 // only melee. Drive: a death knight summons the army 15 yards from a Heroic Training Dummy, then Icy Touches it,
 // which sends the ghouls at it. Oracle: an SMSG_SPELL_GO for each spell cast by a ghoul. Leap has a 5 yard minimum
-// range, so it can only land while a ghoul is still closing in.
+// range, so it can only land while a ghoul is still closing in. Passes on a fixed core; an unfixed one reports
+// AC#25690 CONFIRMED BUG.
 
 const (
 	aotdSpellArmyOfTheDead = uint32(42650)
@@ -84,8 +85,6 @@ func TestAC_25690_ArmyGhoulsCastClawAndLeap(t *testing.T) {
 		e2eharness.Preconditionf(t, "dummy 0x%X not in range after stepping away", dummy)
 	}
 
-	dk.Learn(t, aotdSpellArmyOfTheDead)
-	dk.Learn(t, aotdSpellIcyTouch)
 	dk.AddItem(t, e2eharness.ItemCorpseDust, 5)
 	dk.CombatReadyFull(t)
 	dk.FlushWorld(t)
@@ -154,7 +153,7 @@ func TestAC_25690_ArmyGhoulsCastClawAndLeap(t *testing.T) {
 	claw, leap := counts()
 	t.Logf("%d ghouls: Claw %d casts, Leap %d casts", ghouls, claw, leap)
 	if claw == 0 || leap == 0 {
-		e2eharness.Assertf(t, "AC#25690: ghouls cast Claw %d times and Leap %d times in %s, want both",
+		e2eharness.ConfirmedBugf(t, 25690, "ghouls cast Claw %d times and Leap %d times in %s, want both",
 			claw, leap, aotdObserveWindow)
 	}
 	t.Logf("PASS AC#25690 Army of the Dead ghouls cast Claw (%d) and Leap (%d)", claw, leap)
