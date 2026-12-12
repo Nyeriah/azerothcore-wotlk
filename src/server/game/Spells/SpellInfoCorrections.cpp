@@ -1197,16 +1197,6 @@ void SpellMgr::LoadSpellInfoCorrections()
         spellInfo->SpellLevel = 0;
     });
 
-    ApplySpellFix({
-        20230,  // Retaliation
-        871,    // Shield Wall
-        1719    // Recklessness
-        }, [](SpellInfo* spellInfo)
-    {
-        // Strange shared cooldown
-        spellInfo->AttributesEx6 |= SPELL_ATTR6_NO_CATEGORY_COOLDOWN_MODS;
-    });
-
     // Vigilance
     ApplySpellFix({ 50720 }, [](SpellInfo* spellInfo)
     {
@@ -4367,6 +4357,13 @@ void SpellMgr::LoadSpellInfoCorrections()
         spellInfo->AttributesEx |= SPELL_ATTR1_NO_REFLECTION;
     });
 
+    // Rocket Blast (Antipersonnel Cannon), damage triggered by 49872's missile
+    // AoE ground impact - cannot be reflected (Spell Reflection only works on single-target spells)
+    ApplySpellFix({ 51673 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->AttributesEx |= SPELL_ATTR1_NO_REFLECTION;
+    });
+
     // Turn the Tables
     ApplySpellFix({ 51627, 51628, 51629 }, [](SpellInfo* spellInfo)
     {
@@ -5320,12 +5317,6 @@ void SpellMgr::LoadSpellInfoCorrections()
                     spellInfo->RecoveryTime = 10 * IN_MILLISECONDS;
                 }
                 break;
-        }
-
-        // Recklessness/Shield Wall/Retaliation
-        if (spellInfo->CategoryEntry == sSpellCategoryStore.LookupEntry(132) && spellInfo->SpellFamilyName == SPELLFAMILY_WARRIOR)
-        {
-            spellInfo->AttributesEx6 |= SPELL_ATTR6_NO_CATEGORY_COOLDOWN_MODS;
         }
     }
 
