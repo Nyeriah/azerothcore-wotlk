@@ -332,9 +332,9 @@ struct npc_pet_dk_risen_ally : public PossessedAI
     }
 };
 
-struct npc_pet_dk_army_of_the_dead : public AggressorAI
+struct npc_pet_dk_army_of_the_dead : public CombatAI
 {
-    npc_pet_dk_army_of_the_dead(Creature* creature) : AggressorAI(creature) { }
+    npc_pet_dk_army_of_the_dead(Creature* creature) : CombatAI(creature) { }
 
     // Restrict MoveInLineOfSight aggro to targets already fighting our owner,
     // so ghouls don't pull extra packs on their own.
@@ -345,7 +345,7 @@ struct npc_pet_dk_army_of_the_dead : public AggressorAI
         Unit* owner = me->GetOwner();
         if (owner && !target->IsInCombatWith(owner))
             return false;
-        return AggressorAI::CanAIAttack(target);
+        return CombatAI::CanAIAttack(target);
     }
 
     // Owner started attacking a target — engage immediately.
@@ -368,24 +368,19 @@ struct npc_pet_dk_army_of_the_dead : public AggressorAI
             AttackStart(attacker);
     }
 
-    void UpdateAI(uint32 /*diff*/) override
+    void UpdateAI(uint32 diff) override
     {
-        if (!UpdateVictim())
+        if (!me->IsEngaged())
         {
             // Re-engage if we still have a valid victim but lost engagement
             // (e.g., combat reference expired during CC like knockback)
             if (Unit* victim = me->GetVictim())
-            {
                 if (me->IsValidAttackTarget(victim))
-                {
                     me->EngageWithTarget(victim);
-                    return;
-                }
-            }
             return;
         }
 
-        DoMeleeAttackIfReady();
+        CombatAI::UpdateAI(diff);
     }
 };
 
