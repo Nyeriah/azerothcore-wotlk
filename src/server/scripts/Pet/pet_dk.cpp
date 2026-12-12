@@ -50,6 +50,8 @@ enum DeathKnightSpells
     SPELL_GHOUL_FRENZY              = 62218,
     // Gargoyle
     SPELL_GARGOYLE_STRIKE           = 51963,
+    // Army of the Dead Ghoul
+    SPELL_GHOUL_LEAP                = 47482,
 };
 
 static void FollowOwner(Creature* creature)
@@ -399,9 +401,36 @@ struct npc_pet_dk_army_of_the_dead : public CombatAI
 {
     npc_pet_dk_army_of_the_dead(Creature* creature) : CombatAI(creature) { }
 
+    void InitializeAI() override
+    {
+        CombatAI::InitializeAI();
+        // Leap targets a friend or an enemy, so CombatAI would cast it on the ghoul itself.
+        std::erase(spells, SPELL_GHOUL_LEAP);
+    }
+
+    void Reset() override
+    {
+        CombatAI::Reset();
+        scheduler.CancelAll();
+    }
+
     void IsSummonedBy(WorldObject* /*summoner*/) override
     {
         me->SetReactState(REACT_DEFENSIVE);
+    }
+
+    void JustEngagedWith(Unit* who) override
+    {
+        CombatAI::JustEngagedWith(who);
+
+        // Leap fails inside its 5 yard minimum range, so keep retrying while the ghoul is in melee.
+        scheduler.Schedule(0s, [this](TaskContext context)
+        {
+            if (DoCastVictim(SPELL_GHOUL_LEAP) == SPELL_CAST_OK)
+                context.Repeat(20s);
+            else
+                context.Repeat(1s);
+        });
     }
 
     // Restrict MoveInLineOfSight aggro to targets already fighting our owner,
@@ -522,6 +551,7 @@ struct npc_pet_dk_army_of_the_dead : public CombatAI
             return;
         }
 
+        scheduler.Update(diff);
         CombatAI::UpdateAI(diff);
     }
 
