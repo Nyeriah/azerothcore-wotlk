@@ -18,6 +18,7 @@
 #include "PathGenerator.h"
 #include "Creature.h"
 #include "DetourCommon.h"
+#include "DetourNavMesh.h"
 #include "Geometry.h"
 #include "Log.h"
 #include "MMapMgr.h"
@@ -119,6 +120,15 @@ namespace
             point = bestPoint;
 
         return snapped;
+    }
+
+    bool AreAllPolysValid(dtNavMesh const* navMesh, dtPolyRef const* polys, uint32 count)
+    {
+        for (uint32 i = 0; i < count; ++i)
+            if (!navMesh->isValidPolyRef(polys[i]))
+                return false;
+
+        return true;
     }
 }
 
@@ -443,10 +453,13 @@ void PathGenerator::BuildPolyPath(G3D::Vector3 const& startPos, G3D::Vector3 con
         // we moved along the path and the target did not move out of our old poly-path
         // our path is a simple subpath case, we have all the data we need
         // just "cut" it out
-
-        _polyLength = pathEndIndex - pathStartIndex + 1;
-        memmove(_pathPolyRefs, _pathPolyRefs + pathStartIndex, _polyLength * sizeof(dtPolyRef));
-        polyPathBuilt = true;
+        uint32 const keptLength = pathEndIndex - pathStartIndex + 1;
+        if (AreAllPolysValid(_navMesh, _pathPolyRefs + pathStartIndex, keptLength))
+        {
+            _polyLength = keptLength;
+            memmove(_pathPolyRefs, _pathPolyRefs + pathStartIndex, _polyLength * sizeof(dtPolyRef));
+            polyPathBuilt = true;
+        }
     }
     else if (startPolyFound && !endPolyFound && allowPrefixReuse && _corridorReuseCount < MAX_CORRIDOR_PREFIX_REUSES)
     {
@@ -456,7 +469,8 @@ void PathGenerator::BuildPolyPath(G3D::Vector3 const& startPos, G3D::Vector3 con
 
         // take ~80% of the remaining corridor length
         uint32 prefixPolyLength = uint32(remainingLength * 0.8f + 0.5f);
-        if (prefixPolyLength >= 1 && prefixPolyLength < MAX_PATH_LENGTH)
+        if (prefixPolyLength >= 1 && prefixPolyLength < MAX_PATH_LENGTH &&
+            AreAllPolysValid(_navMesh, _pathPolyRefs + pathStartIndex, prefixPolyLength))
         {
             dtPolyRef suffixStartPoly = _pathPolyRefs[pathStartIndex + prefixPolyLength - 1];
 
@@ -834,7 +848,7 @@ void PathGenerator::CreateFilter()
 
         // creatures don't take environmental damage
         if (creature->CanEnterWater())
-            includeFlags |= (NAV_WATER | NAV_MAGMA);
+            includeFlags |= (NAV_WATER | NAV_MAGMA | NAV_SLIME);
     }
     else // assume Player
     {
@@ -876,17 +890,16 @@ NavTerrain PathGenerator::GetNavTerrain(float x, float y, float z) const
     if (liquidData.Status == LIQUID_MAP_NO_WATER)
         return NAV_GROUND;
 
-    switch (liquidData.Flags)
-    {
-        case MAP_LIQUID_TYPE_WATER:
-        case MAP_LIQUID_TYPE_OCEAN:
-            return NAV_WATER;
-        case MAP_LIQUID_TYPE_MAGMA:
-        case MAP_LIQUID_TYPE_SLIME:
-            return NAV_MAGMA;
-        default:
-            return NAV_GROUND;
-    }
+    if (liquidData.Flags & (MAP_LIQUID_TYPE_WATER | MAP_LIQUID_TYPE_OCEAN))
+        return NAV_WATER;
+
+    if (liquidData.Flags & MAP_LIQUID_TYPE_MAGMA)
+        return NAV_MAGMA;
+
+    if (liquidData.Flags & MAP_LIQUID_TYPE_SLIME)
+        return NAV_SLIME;
+
+    return NAV_GROUND;
 }
 
 bool PathGenerator::HaveTile(G3D::Vector3 const& p) const
@@ -1338,7 +1351,7 @@ bool PathGenerator::IsWaterPath(Movement::PointsArray pathPoints) const
     {
         NavTerrain terrain = GetNavTerrain(pathPoints[i].x, pathPoints[i].y, pathPoints[i].z);
         // One of the points is not in the water
-        if (terrain != NAV_MAGMA && terrain != NAV_WATER)
+        if (terrain != NAV_MAGMA && terrain != NAV_SLIME && terrain != NAV_WATER)
         {
             waterPath = false;
             break;

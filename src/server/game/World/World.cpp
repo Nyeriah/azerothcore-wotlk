@@ -60,6 +60,7 @@
 #include "Log.h"
 #include "LootItemStorage.h"
 #include "LootMgr.h"
+#include "LootStore.h"
 #include "M2Stores.h"
 #include "MailMgr.h"
 #include "Map.h"
@@ -653,7 +654,7 @@ void World::SetInitialWorldSettings()
     sObjectMgr->LoadQuestPOI();
 
     LOG_INFO("server.loading", "Loading Quests Starters and Enders...");
-    sObjectMgr->LoadQuestStartersAndEnders();                    // must be after quest load
+    sObjectMgr->LoadQuestStartersAndEnders();                    // must be after LoadQuests(), LoadCreatures(), LoadSpawnEntries() and LoadSpawnGroups()
 
     LOG_INFO("server.loading", "Loading Quest Greetings...");
     sObjectMgr->LoadQuestGreetings();                               // must be loaded after creature_template, gameobject_template tables

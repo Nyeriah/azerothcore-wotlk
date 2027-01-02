@@ -1,3 +1,92 @@
+## 18.0.0-dev.10 | Commit: [a684fa76db041f37f3d5a12da9bbde0a79e19bd0](https://github.com/azerothcore/azerothcore-wotlk/commit/a684fa76db041f37f3d5a12da9bbde0a79e19bd0)
+
+### Changed
+
+- Removed 25 prepared statements that nothing in the core uses: 13 from `CharacterDatabase`, 9 from `LoginDatabase`
+  and 3 from `WorldDatabase`.
+
+### How to upgrade
+
+If a module or custom code no longer compiles because one of these is missing, use the replacement:
+
+- `CHAR_SEL_DATA_BY_NAME`, `CHAR_SEL_DATA_BY_GUID` → `sCharacterCache->GetCharacterCacheByName()`,
+  `GetCharacterCacheByGuid()`. Both can also return a deleted character that is still in the database; its `Name` is
+  empty.
+- `CHAR_SEL_ACCOUNT_BY_NAME` → `sCharacterCache->GetCharacterAccountIdByName()`
+- `LOGIN_SEL_ACCOUNT_ID_BY_NAME` → `LOGIN_GET_ACCOUNT_ID_BY_USERNAME` or `AccountMgr::GetId()`
+
+The others have no direct replacement. Run the SQL from your own code instead: `Query()` or `AsyncQuery()` for the
+`_SEL_` statements, `Execute()` for the `_DEL_` and `_UPD_` ones, on the same database:
+
+- `CHAR_SEL_CHARACTER_MAILCOUNT_UNREAD`, `CHAR_SEL_CHARACTER_MAILCOUNT_UNREAD_SYNCH`, `CHAR_DEL_GUILD_MEMBERS`,
+  `CHAR_UPD_GUILD_BANK_EVENTLOG_TAB`, `CHAR_DEL_GUILD_MEMBER_WITHDRAW`, `CHAR_SEL_CHARACTER_AURA_FROZEN`,
+  `CHAR_SEL_CHARACTER_AT_LOGIN`, `CHAR_SEL_CHAR_CLASS_LVL_AT_LOGIN`, `CHAR_SEL_NEXT_MAIL_DELIVERYTIME`,
+  `CHAR_SEL_PVPSTATS_FACTIONS_OVERALL`
+- `LOGIN_SEL_IP_BANNED`, `LOGIN_SEL_FAILEDLOGINS`, `LOGIN_SEL_NUM_CHARS_ON_REALM`, `LOGIN_SEL_ACCOUNT_RECRUITER`,
+  `LOGIN_SEL_BANS`, `LOGIN_SEL_LAST_ATTEMPT_IP`, `LOGIN_SEL_LAST_IP`, `LOGIN_SEL_AUTOBROADCAST_LOCALE_BY_ID`
+- `WORLD_SEL_ITEM_TEMPLATE_BY_NAME`, `WORLD_SEL_GAME_EVENT_ARENA_SEASON`, `WORLD_SEL_GAMEOBJECT_TARGET` (the last one
+  never had a query)
+
+## 18.0.0-dev.9 | Commit: [a684fa76db041f37f3d5a12da9bbde0a79e19bd0](https://github.com/azerothcore/azerothcore-wotlk/commit/a684fa76db041f37f3d5a12da9bbde0a79e19bd0)
+
+### Changed
+
+- `Player::UpdateZone` with `force` no longer calls `OutdoorPvP::HandlePlayerLeaveZone` and `HandlePlayerEnterZone` when the player stays in the same zone.
+
+### How to upgrade
+
+- If your outdoor PvP script gives a buff in `HandlePlayerEnterZone` that a resurrected player should get again, give it in `HandlePlayerResurrects` too.
+
+## 18.0.0-dev.8 | Commit: [26b36865a9342318d0d8b46dbc11d02119d1cf36](https://github.com/azerothcore/azerothcore-wotlk/commit/26b36865a9342318d0d8b46dbc11d02119d1cf36)
+
+### Changed
+
+- Removed 217 `acore_string` entries that the core does not use, with their `acore_string_locale` translations.
+- Removed the 182 `LANG_*` constants in `Language.h` that nothing in the core uses.
+
+### How to upgrade
+
+- If a module or custom code no longer compiles because a `LANG_*` constant is missing, give it its own text in
+  `module_string`, or its own constant and `acore_string` row with an id the core does not use.
+- Ids used as plain numbers still compile, but now show `No entry for acore_string (<id>) in DB.` Check custom code,
+  SmartAI action 220 (`SMART_ACTION_PLAYER_TALK`) and `DungeonAccessRequirements.OptionalStringID` in
+  `worldserver.conf`. The SQL update in this change lists the removed ids.
+- SQL that adds `acore_string_locale` rows for the removed ids, without adding the `acore_string` rows too, still runs,
+  but the server skips those rows and logs an error for each at startup. Remove them.
+
+## 18.0.0-dev.7 | Commit: [e953c082b4e5ea02651c673673e5150d25daf64b](https://github.com/azerothcore/azerothcore-wotlk/commit/e953c082b4e5ea02651c673673e5150d25daf64b)
+
+### Changed
+
+- The loot table classes moved from `LootMgr.h` to the new header `LootStore.h`: `LootStore`, `LootTemplate`, `LootTemplateMap`, `LootIdSet`, the `LootTemplates_*` stores, the `LoadLootTemplates_*()` functions and `LoadLootTables()`. Their names and behavior are unchanged.
+- `LootMgr.h` does not include `LootStore.h`. It keeps `LootStoreItem`, `LootStoreItemList`, `LootItem`, `Loot` and the loot enums.
+
+### How to upgrade
+
+- If a file uses one of the moved names, add `#include "LootStore.h"`. It includes `LootMgr.h` too.
+- A script hook that only takes a `LootStore const&` or a `LootTemplate const*` and does not use it needs no change.
+- To support older cores as well, guard the include:
+
+```cpp
+#include "LootMgr.h"
+#if __has_include("LootStore.h")
+#include "LootStore.h"
+#endif
+```
+
+## 18.0.0-dev.6 | Commit: [e9542231d4c9411b69271d49969d0d74f5d92422](https://github.com/azerothcore/azerothcore-wotlk/commit/e9542231d4c9411b69271d49969d0d74f5d92422)
+
+### Removed
+
+- The creature script hook `OnQuestComplete` (`CreatureScript::OnQuestComplete` and `ScriptMgr::OnQuestComplete`). The core never called it.
+
+### How to upgrade
+
+- If your own code calls `ScriptMgr::OnQuestComplete`, move what the override does into that code first.
+- Delete any override of `CreatureScript::OnQuestComplete`. The core never ran it.
+- To run code when a player turns in a quest to a creature, override `CreatureScript::OnQuestReward` instead.
+- An override without the `override` keyword still compiles, but nothing calls it.
+
 ## 18.0.0-dev.5 | Commit: [7ac90fa9dd5915ed79d042fd0b2d9b7a7b37a0cf](https://github.com/azerothcore/azerothcore-wotlk/commit/7ac90fa9dd5915ed79d042fd0b2d9b7a7b37a0cf)
 
 ### Changed

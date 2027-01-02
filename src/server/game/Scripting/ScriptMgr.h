@@ -230,7 +230,6 @@ public: /* CreatureScript */
     bool OnGossipSelectCode(Player* player, Creature* creature, uint32 sender, uint32 action, char const* code);
     bool OnQuestAccept(Player* player, Creature* creature, Quest const* quest);
     bool OnQuestSelect(Player* player, Creature* creature, Quest const* quest);
-    bool OnQuestComplete(Player* player, Creature* creature, Quest const* quest);
     bool OnQuestReward(Player* player, Creature* creature, Quest const* quest, uint32 opt);
     uint32 GetDialogStatus(Player* player, Creature* creature);
     CreatureAI* GetCreatureAI(Creature* creature);
@@ -632,6 +631,7 @@ public: /* BattlefieldScript */
     void OnBattlefieldBeforeInvitePlayerToWar(Battlefield* bf, Player* player);
     void OnBattlefieldWarEnd(Battlefield* bf, bool endByTimer);
     void OnBattlefieldPlayerKill(Battlefield* bf, Player* killer, Player* victim);
+    void OnBattlefieldWarStart(Battlefield* bf);
 
 public: /* BGScript */
     void OnBattlegroundStart(Battleground* bg);
